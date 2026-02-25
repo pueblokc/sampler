@@ -455,3 +455,11 @@ textboxes:
 ```
 
 </details>
+
+---
+
+## Fork Maintainer
+
+This fork is maintained by **[KCCS](https://kccsonline.com)** with custom web UI enhancements and monitoring integrations.
+
+*[kccsonline.com](https://kccsonline.com)*

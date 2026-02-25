@@ -177,3 +177,7 @@ sampler/
 
 MIT — same as the original sampler project.
 Web companion additions by [pueblokc](https://github.com/pueblokc).
+
+---
+
+Developed by **[KCCS](https://kccsonline.com)** — [kccsonline.com](https://kccsonline.com)

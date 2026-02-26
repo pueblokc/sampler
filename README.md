@@ -1,465 +1,180 @@
+# sampler — Enhanced by KCCS
+
+> Web companion dashboard for sampler terminal monitoring — canvas sparklines, gauges, bar charts with phosphor-green CRT aesthetic and WebSocket real-time updates.
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+## What's New in This Fork
+
+- **Web companion dashboard** — browser-based visualization of your sampler YAML config
+- **Canvas sparklines, gauges & bar charts** — hardware-accelerated rendering with gradient fills
+- **Phosphor-green CRT aesthetic** — dark theme with scan-line overlay and terminal vibes
+- **WebSocket 2Hz broadcast** — sub-second latency real-time updates to any number of browsers
+- **Demo mode with psutil** — starts instantly with CPU, memory, disk, network, and process widgets
+- **Parses sampler YAML config** — reads your existing `sampler.yml`, no config changes needed
+- **REST API** — `/api/widgets` and `/api/status` endpoints for programmatic access
+
+## Quick Start
+
+```bash
+pip install fastapi uvicorn psutil pyyaml websockets
+git clone https://github.com/pueblokc/sampler.git
+cd sampler
+python -m sampler_web.app
+# Open http://localhost:8506
+```
+
+## Screenshots
+
+| Screenshot | Description |
+|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) | Web companion dashboard — live system metrics with canvas widgets |
+
+## Features
+
+### Demo Mode (Zero Config)
+Run without any config file and get a full system monitoring dashboard out of the box: CPU usage, memory, disk, per-core CPU, network KB/s, and top processes — all powered by psutil.
+
+### Canvas Widgets
+All charts are rendered with HTML5 Canvas for smooth, hardware-accelerated graphics:
+
+| Widget Type | Description |
+|---|---|
+| **Sparkline** | Line chart with gradient fill and history buffer |
+| **Run Chart** | Multi-series line chart with legend |
+| **Gauge** | Arc gauge with needle and color thresholds |
+| **Bar Chart** | Horizontal bars, auto-scaled |
+| **Textbox** | Pre-formatted scrollable text output |
+| **ASCII Box** | Large monospace ASCII art display |
+
+### WebSocket Real-Time Updates
+All connected browsers receive widget data at 2Hz via WebSocket broadcast. Multiple clients can watch the same dashboard simultaneously.
+
+### Sampler YAML Compatibility
+Point the app at your existing sampler config and it executes the same shell commands, rendering results in the browser instead of the terminal:
+
+```bash
+SAMPLER_CONFIG=myconfig.yml python -m sampler_web.app
+```
+
+### CRT Terminal Aesthetic
+Phosphor-green color scheme with scan-line overlay, monospace fonts, and a retro terminal feel that matches sampler's terminal roots.
+
+## API Reference
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/` | Web dashboard UI |
+| `GET` | `/api/widgets` | Current widget state (JSON) |
+| `GET` | `/api/status` | Server status, demo mode flag, widget count |
+| `WS` | `/ws` | Real-time widget data stream (2Hz) |
+
+### Widget JSON Shape
+
+```json
+{
+  "id": "w0",
+  "type": "sparkline",
+  "title": "CPU Usage %",
+  "position": [[0, 0], [30, 8]],
+  "items": [
+    {
+      "label": "cpu",
+      "history": [12.4, 13.1, 14.0],
+      "current": 14.0,
+      "color": "#00ff88"
+    }
+  ],
+  "min": 0,
+  "max": 100
+}
+```
+
+## Widget Support Matrix
+
+| sampler type | Web type | Notes |
+|---|---|---|
+| `sparklines` | `sparkline` | Canvas line chart with gradient fill |
+| `runcharts` | `runchart` | Multi-series canvas line chart + legend |
+| `gauges` | `gauge` | Arc gauge with needle and color thresholds |
+| `barcharts` | `barchart` | Horizontal bar chart, auto-scaled |
+| `textboxes` | `textbox` | Pre-formatted scrollable text output |
+| `asciiboxes` | `asciibox` | Large monospace ASCII art display |
+
+## Demo Mode Widgets
+
+| Widget | Type | Data Source |
+|---|---|---|
+| CPU Usage % | Sparkline | `psutil.cpu_percent()` |
+| Memory Usage % | Sparkline | `psutil.virtual_memory().percent` |
+| CPU Gauge | Gauge | `psutil.cpu_percent()` |
+| Disk Usage % | Gauge | `psutil.disk_usage("/").percent` |
+| Per-Core CPU % | Bar Chart | `psutil.cpu_percent(percpu=True)` |
+| Network KB/s | Bar Chart | `psutil.net_io_counters()` |
+| Top Processes | Textbox | `psutil.process_iter()` |
+| System Info | Textbox | Platform + psutil metadata |
+
+## Docker
+
+```bash
+docker build --tag sampler .
+docker run --interactive --tty --volume $(pwd)/config.yml:/root/config.yml sampler --config /root/config.yml
+```
+
+---
+
+<details>
+<summary>Original Project README</summary>
+
 # Sampler. Visualization for any shell command.
-[![Build Status](https://travis-ci.com/sqshq/sampler.svg?token=LdyRhxxjDFnAz1bJg8fq&branch=master)](https://travis-ci.com/sqshq/sampler) [![Go Report Card](https://goreportcard.com/badge/github.com/sqshq/sampler)](https://goreportcard.com/report/github.com/sqshq/sampler)
 
 Sampler is a tool for shell commands execution, visualization and alerting. Configured with a simple YAML file.
 
 ![sampler](https://user-images.githubusercontent.com/6069066/56404396-70b14d00-6234-11e9-93cd-54461bf40c96.gif)
 
-## Why do I need it?
-One can sample any dynamic process right from the terminal — observe changes in the database, monitor MQ in-flight messages,  trigger a deployment script and get notification when it's done. 
+### Why do I need it?
+One can sample any dynamic process right from the terminal — observe changes in the database, monitor MQ in-flight messages, trigger a deployment script and get notification when it's done.
 
 If there is a way to get a metric using a shell command, then it can be visualized with Sampler momentarily.
 
-## Installation
+### Installation
 
-### macOS
+**macOS:** `brew install sampler`
 
-[HomeBrew](https://brew.sh):
-```bash
-brew install sampler
-```
+**Linux:** Download from [releases](https://github.com/sqshq/sampler/releases/download/v1.1.0/sampler-1.1.0-linux-amd64)
 
-[MacPorts](https://www.macports.org):
-```bash
-sudo port install sampler
-```
+**Windows:** `choco install sampler`
 
-or
-```bash
-sudo curl -Lo /usr/local/bin/sampler https://github.com/sqshq/sampler/releases/download/v1.1.0/sampler-1.1.0-darwin-amd64
-sudo chmod +x /usr/local/bin/sampler
-```
+### Usage
 
-### Linux
-```bash
-sudo wget https://github.com/sqshq/sampler/releases/download/v1.1.0/sampler-1.1.0-linux-amd64 -O /usr/local/bin/sampler
-sudo chmod +x /usr/local/bin/sampler
-```
-Note: `libasound2-dev` system library is required to be installed for Sampler to play a [trigger](https://github.com/sqshq/sampler#triggers) sound tone. Usually the library is in place, but if not - you can install it with your favorite package manager, e.g `apt install libasound2-dev`
-#### Packaging status
-- [Fedora](https://apps.fedoraproject.org/packages/golang-github-sqshq-sampler) `sudo dnf install golang-github-sqshq-sampler` (F31+)
-- [Arch](https://aur.archlinux.org/packages/sampler) `yay -S sampler`
-### Windows (experimental)
-Recommended to use with advanced console emulators, e.g. [Cmder](https://cmder.app/)
+1. Define your shell commands in a YAML configuration file
+2. Run `sampler -c config.yml`
+3. Adjust components size and location on UI
 
-Via [Chocolatey](https://chocolatey.org/docs)
-```powershell
-choco install sampler
-```
-or
+### Components
 
-[Download .exe](https://github.com/sqshq/sampler/releases/download/v1.1.0/sampler-1.1.0-windows-amd64.exe)
+- **Runchart** — time-series line chart
+- **Sparkline** — compact line chart
+- **Barchart** — horizontal bar chart
+- **Gauge** — arc gauge with min/max/current
+- **Textbox** — formatted text output
+- **Asciibox** — large ASCII art display
 
-### Docker
+### Bells and Whistles
 
-```
-# Create a configuration file
-vim config.yml
+- **Triggers** — conditional alerts (terminal bell, sound, visual, custom script)
+- **Interactive shell** — persistent sessions (databases, SSH, etc.)
+- **Variables** — reusable config patterns
+- **Color themes** — light and dark modes
 
-# Build the container image
-docker build --tag sampler .
+### Real-world Recipes
 
-# Run a container
-docker run --interactive --tty --volume $(pwd)/config.yml:/root/config.yml sampler --config /root/config.yml
-```
+Includes examples for MySQL, PostgreSQL, MongoDB, Neo4j, Kafka, Docker, SSH, and JMX.
 
-## Usage
-You specify shell commands, Sampler executes them with a required rate. The output is used for visualization.
-
-Using Sampler is basically a 3-step process:
-- Define your shell commands in a YAML configuration file
-- Run `sampler -c config.yml`
-- Adjust components size and location on UI
-
-## But there are so many monitoring systems already
-Sampler is by no means an alternative to full-scale monitoring systems, but rather an easy to setup development tool.
-
-If spinning up and configuring [Prometheus with Grafana](https://prometheus.io) is complete overkill for you task, Sampler might be the right solution. No servers, no databases, no deploy - you specify shell commands, and it just works.
-
-## Then it should be installed on every server I monitor?
-No, you can run Sampler on local, but still gather telemetry from multiple remote machines. Any visualization might have `init` command, where you can ssh to a remote server. See the [SSH example](https://github.com/sqshq/sampler#ssh)
-
-## Contents
-
-- [Components](#components)
-  - [Runchart](#runchart)
-  - [Sparkline](#sparkline)
-  - [Barchart](#barchart)
-  - [Gauge](#gauge)
-  - [Textbox](#textbox)
-  - [Asciibox](#asciibox)
-- [Bells and whistles](#bells-and-whistles)
-  - [Triggers (conditional actions)](#triggers)
-  - [Interactive shell (database interaction, remote server access, etc)](#interactive-shell-support)
-  - [Variables](#variables)
-  - [Color theme](#color-theme)
-- [Real-world recipes (contributions welcome!)](#real-world-recipes)
-  - [Databases (MySQL, PostgreSQL, MongoDB, Neo4j)](#databases)
-  - [Kafka](#kafka)
-  - [Docker](#docker)
-  - [SSH](#ssh)
-  - [JMX](#jmx)
-
-## Components
-The following is a list of configuration examples for each component type, with macOS compatible sampling scripts. 
-
-### Runchart
-![runchart](https://user-images.githubusercontent.com/6069066/59168666-aff96d00-8b04-11e9-99b6-34d8bae37bd2.png)
-```yml
-runcharts:
-  - title: Search engine response time
-    rate-ms: 500        # sampling rate, default = 1000
-    scale: 2            # number of digits after sample decimal point, default = 1
-    legend:
-      enabled: true     # enables item labels, default = true
-      details: false    # enables item statistics: cur/min/max/dlt values, default = true
-    items:
-      - label: GOOGLE
-        sample: curl -o /dev/null -s -w '%{time_total}'  https://www.google.com
-        color: 178      # 8-bit color number, default one is chosen from a pre-defined palette
-      - label: YAHOO
-        sample: curl -o /dev/null -s -w '%{time_total}'  https://search.yahoo.com
-      - label: BING
-        sample: curl -o /dev/null -s -w '%{time_total}'  https://www.bing.com
-```
-### Sparkline
-![sparkline](https://user-images.githubusercontent.com/6069066/59167746-de754900-8b00-11e9-9305-c9a4176634d2.png)
-```yml
-sparklines:
-  - title: CPU usage
-    rate-ms: 200
-    scale: 0
-    sample: ps -A -o %cpu | awk '{s+=$1} END {print s}'
-  - title: Free memory pages
-    rate-ms: 200
-    scale: 0
-    sample: memory_pressure | grep 'Pages free' | awk '{print $3}'
-```
-### Barchart
-![barchart](https://user-images.githubusercontent.com/6069066/59167751-de754900-8b00-11e9-8d01-efd04ae1eec6.png)
-```yml
-barcharts:
-  - title: Local network activity
-    rate-ms: 500        # sampling rate, default = 1000
-    scale: 0            # number of digits after sample decimal point, default = 1
-    items:
-      - label: UDP bytes in
-        sample: nettop -J bytes_in -l 1 -m udp | awk '{sum += $4} END {print sum}'
-      - label: UDP bytes out
-        sample: nettop -J bytes_out -l 1 -m udp | awk '{sum += $4} END {print sum}'
-      - label: TCP bytes in
-        sample: nettop -J bytes_in -l 1 -m tcp | awk '{sum += $4} END {print sum}'
-      - label: TCP bytes out
-        sample: nettop -J bytes_out -l 1 -m tcp | awk '{sum += $4} END {print sum}'
-```
-### Gauge
-![gauge](https://user-images.githubusercontent.com/6069066/59318799-4c06ae00-8c96-11e9-868a-7fef803f3739.png)
-```yml
-gauges:
-  - title: Minute progress
-    rate-ms: 500        # sampling rate, default = 1000
-    scale: 2            # number of digits after sample decimal point, default = 1
-    percent-only: false # toggle display of the current value, default = false
-    color: 178          # 8-bit color number, default one is chosen from a pre-defined palette
-    cur:
-      sample: date +%S  # sample script for current value
-    max:
-      sample: echo 60   # sample script for max value
-    min:
-      sample: echo 0    # sample script for min value
-  - title: Year progress
-    cur:
-      sample: date +%j
-    max:
-      sample: echo 365
-    min:
-      sample: echo 0
-```
-### Textbox
-![textbox](https://user-images.githubusercontent.com/6069066/59168949-192db000-8b06-11e9-900b-0e92ff494f62.png)
-```yml
-textboxes:
-  - title: Local weather
-    rate-ms: 10000      # sampling rate, default = 1000
-    sample: curl wttr.in?0ATQF
-    border: false       # border around the item, default = true
-    color: 178          # 8-bit color number, default is white
-  - title: Docker containers stats
-    rate-ms: 500
-    sample: docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.PIDs}}"
-```
-### Asciibox
-![asciibox](https://user-images.githubusercontent.com/6069066/59169283-aa515680-8b07-11e9-8beb-716a387aed1b.png)
-```yml
-asciiboxes:
-  - title: UTC time
-    rate-ms: 500        # sampling rate, default = 1000
-    font: 3d            # font type, default = 2d
-    border: false       # border around the item, default = true    
-    color: 43           # 8-bit color number, default is white
-    sample: env TZ=UTC date +%r
-```
-
-## Bells and whistles
-
-### Triggers
-Triggers allow to perform conditional actions, like visual/sound alerts or an arbitrary shell command.
-The following examples illustrate the concept.
-
-#### Clock gauge, which shows minute progress and announces current time at the beginning of each minute
-
-```yml
-gauges:
-  - title: MINUTE PROGRESS
-    position: [[0, 18], [80, 0]]  
-    cur:
-      sample: date +%S
-    max:
-      sample: echo 60
-    min:
-      sample: echo 0
-    triggers:
-      - title: CLOCK BELL EVERY MINUTE
-        condition: '[ $label == "cur" ] && [ $cur -eq 0 ] && echo 1 || echo 0'  # expects "1" as TRUE indicator
-        actions:
-          terminal-bell: true  # standard terminal bell, default = false
-          sound: true    # NASA quindar tone, default = false
-          visual: false  # notification with current value on top of the component area, default = false
-          script: say -v samantha `date +%I:%M%p`  # an arbitrary script, which can use $cur, $prev and $label variables
-```
-
-#### Search engine latency chart, which alerts user when latency exceeds a threshold
-
-```yml
-runcharts:
-  - title: SEARCH ENGINE RESPONSE TIME (sec)
-    rate-ms: 200
-    items:
-      - label: GOOGLE
-        sample: curl -o /dev/null -s -w '%{time_total}'  https://www.google.com
-      - label: YAHOO
-        sample: curl -o /dev/null -s -w '%{time_total}'  https://search.yahoo.com     
-    triggers:
-      - title: Latency threshold exceeded
-        condition: echo "$prev < 0.3 && $cur > 0.3" |bc -l  # expects "1" as TRUE indicator
-        actions:
-          terminal-bell: true  # standard terminal bell, default = false
-          sound: true   # NASA quindar tone, default = false
-          visual: true  # visual notification on top of the component area, default = false
-          script: 'say alert: ${label} latency exceeded ${cur} second' # an arbitrary script, which can use $cur, $prev and $label variables
-```
-
-### Interactive shell support
-In addition to the `sample` command, one can specify `init` command (executed only once before sampling) and `transform` command (to post-process `sample` command output). That covers interactive shell use case, e.g. to establish connection to a database only once, and then perform polling within interactive shell session.
-
-#### Basic mode
-```yml
-textboxes:
-  - title: MongoDB polling
-    rate-ms: 500
-    init: mongo --quiet --host=localhost test # executes only once to start the interactive session
-    sample: Date.now();                       # executes with a required rate, in scope of the interactive session
-    transform: echo result = $sample          # executes in scope of local session, $sample variable is available for transformation
-```
-
-#### PTY mode
-In some cases interactive shell won't work, because its stdin is not a terminal. We can fool it, using PTY mode:
-```yml
-textboxes:
-  - title: Neo4j polling
-    pty: true  # enables pseudo-terminal mode, default = false
-    init: cypher-shell -u neo4j -p pwd --format plain
-    sample: RETURN rand();
-    transform: echo "$sample" | tail -n 1
-  - title: Top on a remote server
-    pty: true  # enables pseudo-terminal mode, default = false
-    init: ssh -i ~/user.pem ec2-user@1.2.3.4
-    sample: top    
-```
-
-#### Multistep init
-It is also possible to execute multiple init commands one after another, before you start sampling.
-```yml
-textboxes:
-  - title: Java application uptime
-    multistep-init:
-      - java -jar jmxterm-1.0.0-uber.jar
-      - open host:port # or local PID
-      - bean java.lang:type=Runtime
-    sample: get Uptime
-```    
-
-### Variables
-If the configuration file contains repeated patterns, they can be extracted into the `variables` section.
-Also variables can be specified using `-v`/`--variable` flag on startup, and any system environment variables will also be available in the scripts.
-
-```yml
-variables:
-    mongoconnection: mongo --quiet --host=localhost test
-barcharts:
-  - title: MongoDB documents by status
-    items:
-      - label: IN_PROGRESS
-        init: $mongoconnection
-        sample: db.getCollection('events').find({status:'IN_PROGRESS'}).count()
-      - label: SUCCESS
-        init: $mongoconnection
-        sample: db.getCollection('events').find({status:'SUCCESS'}).count()
-      - label: FAIL
-        init: $mongoconnection
-        sample: db.getCollection('events').find({status:'FAIL'}).count()
-```
-
-### Color theme
-![light-theme](https://user-images.githubusercontent.com/6069066/59959405-994c0200-9484-11e9-856b-c4d18716e1de.png)
-```yml
-theme: light # default = dark
-sparklines:
-  - title: CPU usage
-    sample: ps -A -o %cpu | awk '{s+=$1} END {print s}'
-```
-
-## Real-world recipes
-### Databases
-The following are different database connection examples. Interactive shell (init script) usage is recommended to establish connection only once and then reuse it during sampling.
-
-<details><summary>MySQL</summary>
-
-```yml
-# prerequisite: installed mysql shell
-
-variables:
-  mysql_connection: mysql -u root -s --database mysql --skip-column-names
-sparklines:  
-  - title: MySQL (random number example)
-    pty: true
-    init: $mysql_connection
-    sample: select rand();
-```
-
-</details>
-
-<details><summary>PostgreSQL</summary>
-
-```yml
-# prerequisite: installed psql shell
-
-variables:
-  PGPASSWORD: pwd
-  postgres_connection: psql -h localhost -U postgres --no-align --tuples-only
-sparklines:
-  - title: PostgreSQL (random number example)
-    init: $postgres_connection
-    sample: select random();
-```
-
-</details>
-
-<details><summary>MongoDB</summary>
-
-```yml
-# prerequisite: installed mongo shell
-
-variables:
-  mongo_connection: mongo --quiet --host=localhost test
-sparklines:
-  - title: MongoDB (random number example)
-    init: $mongo_connection
-    sample: Math.random();
-```
-
-</details>
-
-<details><summary>Neo4j</summary>
-
-```yml
-# prerequisite: installed cypher shell
-
-variables:
-  neo4j_connection: cypher-shell -u neo4j -p pwd --format plain
-sparklines:
-  - title: Neo4j (random number example)
-    pty: true
-    init: $neo4j_connection
-    sample: RETURN rand();
-    transform: echo "$sample" | tail -n 1
-```
-
-</details>
-
-### Kafka
-
-<details><summary>Kafka lag per consumer group</summary>
-
-```yml
-variables:
-  kafka_connection: $KAFKA_HOME/bin/kafka-consumer-groups --bootstrap-server localhost:9092
-runcharts:
-  - title: Kafka lag per consumer group
-    rate-ms: 5000
-    scale: 0
-    items:
-      - label: A->B
-        sample: $kafka_connection --group group_a --describe | awk 'NR>1 {sum += $5} END {print sum}'
-      - label: B->C
-        sample: $kafka_connection --group group_b --describe | awk 'NR>1 {sum += $5} END {print sum}'
-      - label: C->D
-        sample: $kafka_connection --group group_c --describe | awk 'NR>1 {sum += $5} END {print sum}'
-```
-
-</details>
-
-### Docker
-
-<details><summary>Docker containers stats (CPU, MEM, O/I)</summary>
-
-```yml
-textboxes:
-  - title: Docker containers stats
-    sample: docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemPerc}}\t{{.MemUsage}}\t{{.NetIO}}\t{{.BlockIO}}\t{{.PIDs}}"
-```
-
-</details>
-
-### SSH
-
-<details><summary>TOP command on a remote server</summary>
-
-```yml
-variables:
-  sshconnection: ssh -i ~/my-key-pair.pem ec2-user@1.2.3.4
-textboxes:
-  - title: SSH
-    pty: true
-    init: $sshconnection
-    sample: top
-```
-
-</details>
-
-### JMX
-
-<details><summary>Java application uptime example</summary>
-
-```yml
-# prerequisite: download [jmxterm jar file](https://docs.cyclopsgroup.org/jmxterm)
-
-textboxes:
-  - title: Java application uptime
-    multistep-init:
-      - java -jar jmxterm-1.0.0-uber.jar
-      - open host:port # or local PID
-      - bean java.lang:type=Runtime
-    sample: get Uptime
-    transform: echo $sample | tr -dc '0-9' | awk '{printf "%.1f min", $1/1000/60}'
-```
+For the full original documentation, visit [github.com/sqshq/sampler](https://github.com/sqshq/sampler).
 
 </details>
 
 ---
 
-## Fork Maintainer
-
-This fork is maintained by **[KCCS](https://kccsonline.com)** with custom web UI enhancements and monitoring integrations.
-
-*[kccsonline.com](https://kccsonline.com)*
+Developed by **[KCCS](https://kccsonline.com)** — [kccsonline.com](https://kccsonline.com)
